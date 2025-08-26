@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Jeevan's Health Check</title>
+  <style>
+    :root{
+      --blue:#2563eb; --blue2:#00c6ff; --good:#22c55e; --bad:#ef4444;
+      --bg:#eef4ff; --card:#ffffff; --muted:#64748b; --ink:#0f172a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+      background: linear-gradient(135deg, #e0f7fa, #e6eeff);
+      min-height:100vh; display:flex; align-items:flex-start; justify-content:center; padding:32px;
+    }
+    .wrap{width:100%; max-width:980px; background:var(--card); border-radius:16px;
+      box-shadow:0 16px 40px rgba(2,6,23,.12); padding:22px;}
+    h1{margin:4px 0 16px; color:var(--blue);}
+    .grid{display:grid; grid-template-columns:1.2fr .8fr; gap:16px;}
+    @media (max-width:900px){ .grid{grid-template-columns:1fr; } }
+
+    /* form */
+    .card{background:#f8fbff; border-radius:14px; padding:18px; box-shadow:0 8px 24px rgba(2,6,23,.06);}
+    .health-form{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+    .health-form label{font-weight:600; color:#334155;}
+    .health-form input{
+      padding:10px; border:2px solid #e2e8f0; border-radius:10px; font-size:16px; transition:.2s;
+    }
+    .health-form input:focus{outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+    .health-form button{
+      grid-column:1/-1; padding:12px; border:none; border-radius:10px; color:white; font-weight:700;
+      background: linear-gradient(135deg, var(--blue), var(--blue2)); cursor:pointer; transition:.2s;
+    }
+    .health-form button:hover{transform:translateY(-1px); filter:saturate(1.05)}
+
+    /* results */
+    .result-box{margin-top:14px; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(2,6,23,.08);}
+    .result-box.good{background:#e6ffed; border-left:6px solid var(--good)}
+    .result-box.bad{background:#fff4f4; border-left:6px solid var(--bad)}
+    .result-box h2{margin:0 0 6px}
+    .badge{
+      display:inline-block; padding:6px 10px; border-radius:999px; font-size:13px; font-weight:700; margin:6px 0;
+    }
+    .badge.good{background:#dcfce7; color:#166534; border:1px solid #86efac}
+    .badge.bad{background:#fee2e2; color:#991b1b; border:1px solid #fecaca}
+    .muted{color:var(--muted); font-size:14px}
+
+    /* cards row */
+    .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px}
+    @media (max-width:900px){ .kpis{grid-template-columns:repeat(2,1fr);} }
+    .kpi{background:#ffffff; border:1px solid #e5e7eb; border-radius:14px; padding:14px; text-align:center}
+    .kpi .lbl{font-size:13px; color:var(--muted)}
+    .kpi .val{font-size:26px; font-weight:800; color:var(--ink); margin-top:6px}
+
+    /* chart card */
+    .chart{margin-top:14px; border-radius:14px; overflow:hidden; background:#fff; border:1px solid #e5e7eb}
+    .chart img{width:100%; display:block}
+
+    /* table */
+    table{width:100%; border-collapse:collapse; margin-top:10px; background:#fff; border-radius:10px; overflow:hidden; border:1px solid #e5e7eb}
+    th, td{padding:10px 12px; border-bottom:1px solid #eef2f7; text-align:left}
+    th{background:#f8fafc; color:#334155; font-size:14px}
+    tbody tr:hover{background:#f1f5f9}
+    .pill{padding:4px 8px; border-radius:999px; font-size:12px; font-weight:700}
+    .pill.good{background:#dcfce7; color:#166534}
+    .pill.bad{background:#fee2e2; color:#b91c1c}
+    .pill.neutral{background:#e2e8f0; color:#334155}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🩺 Jeevan's Health Check</h1>
+
+    <div class="grid">
+      <!-- Left: form + results -->
+      <div>
+        <div class="card">
+          <form method="POST" class="health-form">
+            <div>
+              <label>💓 Heart Rate (bpm)</label>
+              <input type="number" name="hr" placeholder="e.g., 75" step="1" required />
+            </div>
+            <div>
+              <label>🌡️ Temperature (°C)</label>
+              <input type="number" name="temperature" placeholder="e.g., 36.8" step="0.1" required />
+            </div>
+            <div>
+              <label>🫁 SpO₂ (%)</label>
+              <input type="number" name="spo2" placeholder="e.g., 98" step="0.1" required />
+            </div>
+            <div>
+              <label>😴 Sleep (hours)</label>
+              <input type="number" name="sleep" placeholder="e.g., 7.5" step="0.1" required />
+            </div>
+            <button type="submit">🔍 Analyze My Health</button>
+          </form>
+
+          {% if result %}
+            <div class="result-box {{ result.status_class }}">
+              <h2>Prediction: <span class="badge {{ 'good' if result.status_class=='good' else 'bad' }}">{{ result.prediction }}</span></h2>
+
+              {% if result.problems %}
+                <h3>⚠️ Detected Problems</h3>
+                <ul>
+                  {% for p in result.problems %}
+                    <li>❌ {{ p }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+
+              <h3>✅ Recommendations</h3>
+              <ul>
+                {% for r in result.recommendations %}
+                  <li>👉 {{ r }}</li>
+                {% endfor %}
+              </ul>
+              <div class="muted">These are guidance suggestions and not a medical diagnosis.</div>
+            </div>
+          {% endif %}
+        </div>
+
+        {% if chart %}
+          <div class="chart">
+            <img src="{{ url_for('static', filename='trend.png') }}" alt="Health Trend">
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Right: KPIs + breakdown -->
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0;">📈 Summary</h3>
+          {% if cards %}
+            <div class="kpis">
+              <div class="kpi">
+                <div class="lbl">Avg Heart Rate</div>
+                <div class="val">{{ cards.avg_hr }} bpm</div>
+              </div>
+              <div class="kpi">
+                <div class="lbl">Avg Temp</div>
+                <div class="val">{{ cards.avg_temp }} °C</div>
+              </div>
+              <div class="kpi">
+                <div class="lbl">Avg SpO₂</div>
+                <div class="val">{{ cards.avg_spo2 }} %</div>
+              </div>
+              <div class="kpi">
+                <div class="lbl">Avg Sleep</div>
+                <div class="val">{{ cards.avg_sleep }} h</div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;" class="muted">
+              7-entry rolling avg → HR: <strong>{{ cards.rolling.hr }}</strong> • Temp: <strong>{{ cards.rolling.temp }}</strong> • SpO₂: <strong>{{ cards.rolling.spo2 }}</strong> • Sleep: <strong>{{ cards.rolling.sleep }}</strong>
+            </div>
+
+            <div style="margin-top:12px;">
+              <div class="muted">Status Breakdown</div>
+              {% for k,v in cards.counts.items() %}
+                <span class="badge {{ 'good' if k=='Healthy' else 'bad' }}" style="margin-right:6px">{{ k }}: {{ v }}</span>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="muted">No history yet — submit your first reading to see analytics.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if history is not none %}
+      <h3 style="margin:16px 6px 6px;">🗂️ Recent Entries</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>HR</th>
+            <th>Temp</th>
+            <th>SpO₂</th>
+            <th>Sleep</th>
+            <th>Prediction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for _, row in history.iterrows() %}
+            <tr>
+              <td>{{ row.datetime }}</td>
+              <td>{{ row.heart_rate }}</td>
+              <td>{{ row.temperature }}</td>
+              <td>{{ row.spo2 }}</td>
+              <td>{{ row.sleep }}</td>
+              <td>
+                {% set cls = 'good' if row.prediction=='Healthy' else 'bad' if row.prediction in ['At Risk','Critical'] else 'neutral' %}
+                <span class="pill {{ cls }}">{{ row.prediction }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</body>
+</html>
